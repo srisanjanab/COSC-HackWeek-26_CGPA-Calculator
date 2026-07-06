@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Ledger — GPA &amp; CGPA Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink: #2B2B27;
+    --paper: #F1E9D8;
+    --paper-dark: #E4D9C1;
+    --chalk-green: #1F3D2B;
+    --chalk-green-dark: #16291D;
+    --gold: #C9A227;
+    --pen-red: #A83246;
+    --pen-red-soft: #c8788a;
+    --line: rgba(43,43,39,0.18);
+    --radius: 2px;
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin:0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Source Serif 4', Georgia, serif;
+    line-height: 1.5;
+  }
+
+  /* subtle paper texture via repeating gradient */
+  body::before{
+    content:"";
+    position: fixed; inset:0;
+    pointer-events:none;
+    background-image:
+      repeating-linear-gradient(transparent, transparent 27px, var(--line) 28px);
+    opacity:0.35;
+    z-index:0;
+  }
+
+  .wrap{ position:relative; z-index:1; max-width: 880px; margin:0 auto; padding: 0 24px 80px; }
+
+  /* HERO */
+  header.hero{
+    background: var(--chalk-green);
+    color: var(--paper);
+    padding: 56px 24px 72px;
+    margin-bottom: -48px;
+    position:relative;
+    border-bottom: 6px solid var(--gold);
+  }
+  header.hero .hero-inner{
+    max-width: 880px; margin:0 auto; position:relative; z-index:2;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    font-size:12px;
+    color: var(--gold);
+    margin-bottom:14px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .eyebrow::before{ content:"§"; font-size:14px; }
+  h1.title{
+    font-family:'Special Elite', 'Courier New', monospace;
+    font-size: clamp(36px, 6vw, 58px);
+    line-height:1.05;
+    margin:0 0 14px;
+    letter-spacing: 0.5px;
+  }
+  .subtitle{
+    max-width: 56ch;
+    color: rgba(241,233,216,0.82);
+    font-size:16px;
+  }
+
+  /* the stamp */
+  .stamp{
+    position:absolute;
+    right: 8px;
+    top: 34px;
+    width:150px; height:150px;
+    border: 4px double var(--gold);
+    border-radius:50%;
+    transform: rotate(-9deg);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    color: var(--gold);
+    font-family:'IBM Plex Mono', monospace;
+    background: rgba(201,162,39,0.06);
+  }
+  .stamp .cgpa-value{
+    font-family:'Special Elite', monospace;
+    font-size:34px;
+    line-height:1;
+    margin-bottom:4px;
+  }
+  .stamp .cgpa-label{
+    font-size:9px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    opacity:0.85;
+  }
+  @media (max-width: 680px){
+    .stamp{ position:static; margin-top:24px; transform: rotate(-4deg); }
+  }
+
+  /* CARD */
+  .card{
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 1px 0 rgba(0,0,0,0.03), 0 12px 24px -18px rgba(0,0,0,0.35);
+    padding: 32px;
+    margin-top: 32px;
+    position:relative;
+  }
+  .card + .card{ margin-top: 28px; }
+
+  .card-title{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color: var(--chalk-green);
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom: 22px;
+  }
+  .card-title .n{
+    display:inline-flex; align-items:center; justify-content:center;
+    width:22px; height:22px; border-radius:50%;
+    background: var(--chalk-green); color: var(--paper);
+    font-size:11px;
+  }
+
+  /* subject rows */
+  table.ledger{
+    width:100%;
+    border-collapse: collapse;
+  }
+  table.ledger thead th{
+    text-align:left;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color: rgba(43,43,39,0.55);
+    padding: 0 8px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  table.ledger tbody td{
+    padding: 8px;
+    border-bottom: 1px dashed var(--line);
+    vertical-align:middle;
+  }
+  table.ledger input[type="text"],
+  table.ledger input[type="number"],
+  table.ledger select{
+    width:100%;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:14px;
+    padding: 8px 10px;
+    background: var(--paper-dark);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--ink);
+  }
+  table.ledger input:focus, table.ledger select:focus{
+    outline: 2px solid var(--chalk-green);
+    outline-offset: 1px;
+  }
+  .col-credits{ width:90px; }
+  .col-grade{ width:120px; }
+  .col-remove{ width:44px; text-align:center; }
+
+  button{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    letter-spacing:0.04em;
+    cursor:pointer;
+    border-radius: var(--radius);
+    border: 1px solid var(--ink);
+    background: transparent;
+    color: var(--ink);
+    padding: 10px 16px;
+    transition: transform 0.08s ease, background 0.15s ease, color 0.15s ease;
+  }
+  button:hover{ background: var(--ink); color: var(--paper); }
+  button:active{ transform: translateY(1px); }
+  button.primary{
+    background: var(--chalk-green);
+    color: var(--paper);
+    border-color: var(--chalk-green);
+  }
+  button.primary:hover{ background: var(--chalk-green-dark); }
+  button.ghost-remove{
+    border: none;
+    color: var(--pen-red);
+    font-size:16px;
+    padding: 4px 8px;
+    background:transparent;
+  }
+  button.ghost-remove:hover{ background: rgba(168,50,70,0.1); color: var(--pen-red); }
+  .row-actions{ display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; }
+
+  .gpa-readout{
+    margin-top:20px;
+    display:flex;
+    align-items:baseline;
+    gap:12px;
+    padding: 16px 18px;
+    background: var(--paper-dark);
+    border-left: 4px solid var(--chalk-green);
+    border-radius: var(--radius);
+  }
+  .gpa-readout .label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color: rgba(43,43,39,0.6);
+  }
+  .gpa-readout .value{
+    font-family:'Special Elite', monospace;
+    font-size:28px;
+    color: var(--chalk-green);
+  }
+
+  /* semester ledger list */
+  .semester-entry{
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 14px 4px;
+    border-bottom: 1px dashed var(--line);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:14px;
+  }
+  .semester-entry:last-child{ border-bottom:none; }
+  .semester-entry .sem-name{ font-weight:600; }
+  .semester-entry .sem-meta{ color: rgba(43,43,39,0.55); font-size:12.5px; margin-top:2px; }
+  .semester-entry .sem-gpa{ font-size:18px; color: var(--chalk-green); font-weight:600; }
+  .empty-note{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    color: rgba(43,43,39,0.5);
+    padding: 8px 4px;
+    font-style: italic;
+  }
+
+  /* what-if section styling — pencil / draft feel */
+  .whatif-card{
+    border: 2px dashed var(--pen-red-soft);
+    background: repeating-linear-gradient(135deg, rgba(168,50,70,0.03) 0 10px, transparent 10px 20px);
+  }
+  .whatif-card .card-title{ color: var(--pen-red); }
+  .whatif-card .card-title .n{ background: var(--pen-red); }
+  .whatif-toggle-bar{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:16px; flex-wrap:wrap;
+  }
+  .whatif-toggle-bar p{ margin:6px 0 0; font-size:14px; color: rgba(43,43,39,0.75); max-width:52ch; }
+
+  .switch{
+    position:relative; width:52px; height:28px; flex-shrink:0;
+  }
+  .switch input{ opacity:0; width:0; height:0; }
+  .slider{
+    position:absolute; inset:0; cursor:pointer;
+    background: var(--paper-dark);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    transition: 0.2s;
+  }
+  .slider::before{
+    content:""; position:absolute; height:20px; width:20px; left:3px; top:3px;
+    background: var(--ink); border-radius:50%; transition:0.2s;
+  }
+  input:checked + .slider{ background: var(--pen-red-soft); border-color: var(--pen-red); }
+  input:checked + .slider::before{ transform: translateX(24px); background: var(--pen-red); }
+
+  .whatif-body{ margin-top:22px; display:none; }
+  .whatif-body.active{ display:block; }
+
+  .field-row{
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap:14px;
+    margin-bottom:16px;
+  }
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; text-transform:uppercase; letter-spacing:0.06em;
+    color: rgba(43,43,39,0.55);
+  }
+  .field input, .field select{
+    font-family:'IBM Plex Mono', monospace;
+    padding:9px 10px;
+    border:1px solid var(--line);
+    background: var(--paper-dark);
+    border-radius: var(--radius);
+    font-size:14px;
+    color:var(--ink);
+  }
+
+  .whatif-list{ margin-top:14px; }
+  .whatif-entry{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 4px; font-family:'IBM Plex Mono', monospace; font-size:13.5px;
+    border-bottom:1px dotted rgba(168,50,70,0.35); color: var(--pen-red);
+  }
+  .whatif-entry .wi-remove{ color:var(--pen-red); cursor:pointer; background:none; border:none; font-size:16px;}
+
+  .projection{
+    margin-top: 20px;
+    padding: 18px;
+    border-radius: var(--radius);
+    background: rgba(168,50,70,0.07);
+    border-left: 4px solid var(--pen-red);
+    display:flex;
+    align-items:baseline;
+    gap:14px;
+    flex-wrap:wrap;
+  }
+  .projection .label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px; text-transform:uppercase; letter-spacing:0.08em;
+    color: var(--pen-red);
+  }
+  .projection .value{
+    font-family:'Special Elite', monospace;
+    font-size:26px;
+    color: var(--pen-red);
+  }
+  .projection .note{ font-size:13px; color: rgba(43,43,39,0.65); flex-basis:100%; margin-top:4px;}
+
+  footer{
+    text-align:center;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    color: rgba(43,43,39,0.45);
+    margin-top: 48px;
+  }
+
+  select{ appearance:none; -webkit-appearance:none; background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%); background-position: calc(100% - 16px) calc(50% - 3px), calc(100% - 11px) calc(50% - 3px); background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+
+  @media (max-width: 560px){
+    .card{ padding:22px 18px; }
+    header.hero{ padding: 44px 18px 64px; }
+    .col-credits, .col-grade{ width:auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">COSC HackWeek 2026 — Beginner Track</div>
+    <h1 class="title">The Ledger</h1>
+    <p class="subtitle">A running record of your semester GPA and cumulative CGPA — plus a margin for drafting "what if" futures before they're official.</p>
+    <div class="stamp">
+      <div class="cgpa-value" id="stampCgpa">--</div>
+      <div class="cgpa-label">Current CGPA</div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- SEMESTER BUILDER -->
+  <section class="card">
+    <div class="card-title"><span class="n">1</span> Build a Semester</div>
+
+    <div class="field-row" style="margin-bottom:20px;">
+      <div class="field">
+        <label for="semLabel">Semester label</label>
+        <input type="text" id="semLabel" placeholder="e.g. Semester 3" />
+      </div>
+    </div>
+
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th>Subject</th>
+          <th class="col-credits">Credits</th>
+          <th class="col-grade">Grade</th>
+          <th class="col-remove"></th>
+        </tr>
+      </thead>
+      <tbody id="subjectRows"></tbody>
+    </table>
+
+    <div class="row-actions">
+      <button id="addSubjectBtn" type="button">+ Add Subject</button>
+      <button id="calcSemesterBtn" type="button" class="primary">Calculate Semester GPA</button>
+    </div>
+
+    <div class="gpa-readout" id="semReadout" style="display:none;">
+      <span class="label">Semester GPA</span>
+      <span class="value" id="semGpaValue">0.00</span>
+    </div>
+
+    <div class="row-actions" id="saveRow" style="display:none;">
+      <button id="saveSemesterBtn" type="button" class="primary">Save to Ledger &amp; Update CGPA</button>
+    </div>
+  </section>
+
+  <!-- SAVED SEMESTERS -->
+  <section class="card">
+    <div class="card-title"><span class="n">2</span> Academic Record</div>
+    <div id="semesterList">
+      <p class="empty-note">No semesters saved yet — build one above and save it to start your record.</p>
+    </div>
+
+    <div class="gpa-readout" id="cgpaReadout" style="display:none; border-left-color: var(--gold);">
+      <span class="label">Cumulative CGPA</span>
+      <span class="value" id="cgpaValue" style="color:var(--gold);">0.00</span>
+    </div>
+
+    <div class="row-actions" id="resetRow" style="display:none; margin-top:20px;">
+      <button id="resetAllBtn" type="button">Clear Entire Record</button>
+    </div>
+  </section>
+
+  <!-- WHAT IF MODE -->
+  <section class="card whatif-card">
+    <div class="card-title"><span class="n">?</span> What-If: Draft a Future</div>
+    <div class="whatif-toggle-bar">
+      <div>
+        <strong>Simulate upcoming semesters</strong>
+        <p>Sketch out hypothetical grades for semesters you haven't taken yet, and see what CGPA you'd land on by graduation — without touching your real record.</p>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="whatifToggle" />
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="whatif-body" id="whatifBody">
+      <div class="field-row">
+        <div class="field">
+          <label for="wiCredits">Credits this semester</label>
+          <input type="number" id="wiCredits" min="1" step="1" placeholder="e.g. 22" />
+        </div>
+        <div class="field">
+          <label for="wiGpa">Target GPA</label>
+          <input type="number" id="wiGpa" min="0" max="10" step="0.01" placeholder="e.g. 8.5" />
+        </div>
+        <div class="field" style="justify-content:flex-end;">
+          <button id="addWhatifBtn" type="button">+ Add Simulated Semester</button>
+        </div>
+      </div>
+
+      <div class="whatif-list" id="whatifList"></div>
+
+      <div class="projection" id="projectionBox" style="display:none;">
+        <span class="label">Projected Final CGPA</span>
+        <span class="value" id="projectionValue">0.00</span>
+        <span class="note" id="projectionNote"></span>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer>Built for COSC HackWeek 2026 — no data leaves your browser (stored locally).</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  // 10-point scale grade -> grade point mapping (common India university scale)
+  const GRADE_POINTS = {
+    "O": 10, "A+": 9, "A": 8, "B+": 7, "B": 6, "C": 5, "F": 0
+  };
+  const GRADE_OPTIONS = Object.keys(GRADE_POINTS);
+
+  const STORAGE_KEY = "ledger.cgpa.semesters.v1";
+
+  let semesters = loadSemesters();
+  let whatifSemesters = [];
+  let subjectRowCount = 0;
+
+  const subjectRowsEl = document.getElementById("subjectRows");
+  const semLabelEl = document.getElementById("semLabel");
+  const semReadout = document.getElementById("semReadout");
+  const semGpaValueEl = document.getElementById("semGpaValue");
+  const saveRow = document.getElementById("saveRow");
+  const semesterListEl = document.getElementById("semesterList");
+  const cgpaReadout = document.getElementById("cgpaReadout");
+  const cgpaValueEl = document.getElementById("cgpaValue");
+  const stampCgpaEl = document.getElementById("stampCgpa");
+  const resetRow = document.getElementById("resetRow");
+
+  let lastComputedSemesterGpa = null;
+  let lastComputedSemesterCredits = null;
+
+  function loadSemesters(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    }catch(e){
+      return [];
+    }
+  }
+
+  function persistSemesters(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(semesters));
+    }catch(e){ /* storage unavailable — app still works for the session */ }
+  }
+
+  function addSubjectRow(){
+    subjectRowCount += 1;
+    const tr = document.createElement("tr");
+    tr.dataset.rowId = subjectRowCount;
+    tr.innerHTML = `
+      <td><input type="text" class="subj-name" placeholder="e.g. Data Structures" /></td>
+      <td class="col-credits"><input type="number" class="subj-credits" min="1" step="1" placeholder="4" /></td>
+      <td class="col-grade">
+        <select class="subj-grade">
+          ${GRADE_OPTIONS.map(g => `<option value="${g}">${g} (${GRADE_POINTS[g]})</option>`).join("")}
+        </select>
+      </td>
+      <td class="col-remove"><button type="button" class="ghost-remove" title="Remove subject">&times;</button></td>
+    `;
+    tr.querySelector(".ghost-remove").addEventListener("click", () => {
+      tr.remove();
+    });
+    subjectRowsEl.appendChild(tr);
+  }
+
+  function getSubjectRows(){
+    return Array.from(subjectRowsEl.querySelectorAll("tr")).map(tr => {
+      const credits = parseFloat(tr.querySelector(".subj-credits").value);
+      const grade = tr.querySelector(".subj-grade").value;
+      const name = tr.querySelector(".subj-name").value.trim();
+      return { name, credits, grade };
+    }).filter(r => !isNaN(r.credits) && r.credits > 0);
+  }
+
+  function computeGpa(rows){
+    let totalPoints = 0;
+    let totalCredits = 0;
+    rows.forEach(r => {
+      const gp = GRADE_POINTS[r.grade];
+      totalPoints += gp * r.credits;
+      totalCredits += r.credits;
+    });
+    if(totalCredits === 0) return { gpa: 0, credits: 0 };
+    return { gpa: totalPoints / totalCredits, credits: totalCredits };
+  }
+
+  function calculateSemester(){
+    const rows = getSubjectRows();
+    if(rows.length === 0){
+      alert("Add at least one subject with valid credits before calculating.");
+      return;
+    }
+    const { gpa, credits } = computeGpa(rows);
+    lastComputedSemesterGpa = gpa;
+    lastComputedSemesterCredits = credits;
+    semGpaValueEl.textContent = gpa.toFixed(2);
+    semReadout.style.display = "flex";
+    saveRow.style.display = "flex";
+  }
+
+  function saveSemester(){
+    if(lastComputedSemesterGpa === null) return;
+    const label = semLabelEl.value.trim() || `Semester ${semesters.length + 1}`;
+    semesters.push({
+      label,
+      gpa: lastComputedSemesterGpa,
+      credits: lastComputedSemesterCredits
+    });
+    persistSemesters();
+    renderSemesterList();
+    updateCgpa();
+
+    // reset builder for the next semester
+    subjectRowsEl.innerHTML = "";
+    subjectRowCount = 0;
+    addSubjectRow();
+    semLabelEl.value = "";
+    semReadout.style.display = "none";
+    saveRow.style.display = "none";
+    lastComputedSemesterGpa = null;
+    lastComputedSemesterCredits = null;
+  }
+
+  function renderSemesterList(){
+    if(semesters.length === 0){
+      semesterListEl.innerHTML = `<p class="empty-note">No semesters saved yet — build one above and save it to start your record.</p>`;
+      resetRow.style.display = "none";
+      return;
+    }
+    semesterListEl.innerHTML = semesters.map((s, idx) => `
+      <div class="semester-entry">
+        <div>
+          <div class="sem-name">${escapeHtml(s.label)}</div>
+          <div class="sem-meta">${s.credits} credits</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:14px;">
+          <div class="sem-gpa">${s.gpa.toFixed(2)}</div>
+          <button type="button" class="ghost-remove" data-remove-idx="${idx}" title="Remove semester">&times;</button>
+        </div>
+      </div>
+    `).join("");
+
+    semesterListEl.querySelectorAll("[data-remove-idx]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = parseInt(btn.getAttribute("data-remove-idx"), 10);
+        semesters.splice(idx, 1);
+        persistSemesters();
+        renderSemesterList();
+        updateCgpa();
+        renderWhatifProjection();
+      });
+    });
+
+    resetRow.style.display = "flex";
+  }
+
+  function currentCgpa(){
+    if(semesters.length === 0) return 0;
+    let totalPoints = 0, totalCredits = 0;
+    semesters.forEach(s => {
+      totalPoints += s.gpa * s.credits;
+      totalCredits += s.credits;
+    });
+    return totalCredits === 0 ? 0 : totalPoints / totalCredits;
+  }
+
+  function updateCgpa(){
+    const cgpa = currentCgpa();
+    if(semesters.length === 0){
+      cgpaReadout.style.display = "none";
+      stampCgpaEl.textContent = "--";
+    } else {
+      cgpaReadout.style.display = "flex";
+      cgpaValueEl.textContent = cgpa.toFixed(2);
+      stampCgpaEl.textContent = cgpa.toFixed(2);
+    }
+  }
+
+  function resetAll(){
+    if(!confirm("This clears every saved semester permanently. Continue?")) return;
+    semesters = [];
+    persistSemesters();
+    renderSemesterList();
+    updateCgpa();
+    renderWhatifProjection();
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ---------- WHAT-IF MODE ----------
+  const whatifToggle = document.getElementById("whatifToggle");
+  const whatifBody = document.getElementById("whatifBody");
+  const wiCreditsEl = document.getElementById("wiCredits");
+  const wiGpaEl = document.getElementById("wiGpa");
+  const whatifListEl = document.getElementById("whatifList");
+  const projectionBox = document.getElementById("projectionBox");
+  const projectionValueEl = document.getElementById("projectionValue");
+  const projectionNoteEl = document.getElementById("projectionNote");
+
+  whatifToggle.addEventListener("change", () => {
+    whatifBody.classList.toggle("active", whatifToggle.checked);
+  });
+
+  document.getElementById("addWhatifBtn").addEventListener("click", () => {
+    const credits = parseFloat(wiCreditsEl.value);
+    const gpa = parseFloat(wiGpaEl.value);
+    if(isNaN(credits) || credits <= 0){
+      alert("Enter a valid credit total for the simulated semester.");
+      return;
+    }
+    if(isNaN(gpa) || gpa < 0 || gpa > 10){
+      alert("Target GPA should be between 0 and 10.");
+      return;
+    }
+    whatifSemesters.push({ credits, gpa });
+    wiCreditsEl.value = "";
+    wiGpaEl.value = "";
+    renderWhatifList();
+    renderWhatifProjection();
+  });
+
+  function renderWhatifList(){
+    if(whatifSemesters.length === 0){
+      whatifListEl.innerHTML = `<p class="empty-note">No simulated semesters added yet.</p>`;
+      return;
+    }
+    whatifListEl.innerHTML = whatifSemesters.map((w, idx) => `
+      <div class="whatif-entry">
+        <span>Draft Semester ${idx + 1} — ${w.credits} credits @ target GPA ${w.gpa.toFixed(2)}</span>
+        <button type="button" class="wi-remove" data-wi-idx="${idx}">&times;</button>
+      </div>
+    `).join("");
+
+    whatifListEl.querySelectorAll("[data-wi-idx]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = parseInt(btn.getAttribute("data-wi-idx"), 10);
+        whatifSemesters.splice(idx, 1);
+        renderWhatifList();
+        renderWhatifProjection();
+      });
+    });
+  }
+
+  function renderWhatifProjection(){
+    if(whatifSemesters.length === 0){
+      projectionBox.style.display = "none";
+      return;
+    }
+    let totalPoints = 0, totalCredits = 0;
+    semesters.forEach(s => { totalPoints += s.gpa * s.credits; totalCredits += s.credits; });
+    whatifSemesters.forEach(w => { totalPoints += w.gpa * w.credits; totalCredits += w.credits; });
+
+    const projected = totalCredits === 0 ? 0 : totalPoints / totalCredits;
+    projectionBox.style.display = "flex";
+    projectionValueEl.textContent = projected.toFixed(2);
+    projectionNoteEl.textContent = semesters.length === 0
+      ? "Based only on your drafted semesters — no real semesters saved yet."
+      : `Combining ${semesters.length} saved semester(s) with ${whatifSemesters.length} drafted semester(s).`;
+  }
+
+  // ---------- WIRE UP ----------
+  document.getElementById("addSubjectBtn").addEventListener("click", addSubjectRow);
+  document.getElementById("calcSemesterBtn").addEventListener("click", calculateSemester);
+  document.getElementById("saveSemesterBtn").addEventListener("click", saveSemester);
+  document.getElementById("resetAllBtn").addEventListener("click", resetAll);
+
+  // init
+  addSubjectRow();
+  renderSemesterList();
+  updateCgpa();
+  renderWhatifList();
+  renderWhatifProjection();
+})();
+</script>
+
+</body>
+</html>
